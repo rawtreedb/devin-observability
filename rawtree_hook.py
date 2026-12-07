@@ -14,13 +14,14 @@ import sys
 import time
 from urllib import error, parse, request
 
-VERSION = '0.1.0'
+VERSION = '0.1.1'
 SCHEMA = 'https://opentelemetry.io/schemas/1.37.0'
 LIMIT = 1024 * 1024
 MAX_EVENTS = 512
 TTL = 7 * 86400
 EVENTS = {'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostCompaction', 'Stop'}
 IDENT = re.compile(r'[A-Za-z0-9._:-]{1,128}\Z')
+OTLP_TABLE = re.compile(r'[A-Za-z][A-Za-z0-9_]{0,63}')
 
 
 # Only recognize the terminal, blank-line-delimited trailer, not an arbitrary
@@ -100,7 +101,9 @@ def config():
     if not all(IDENT.fullmatch(x) for x in (db, service)) or '\n' in key or '\r' in key:
         return None
     table = os.environ.get('RAWTREE_TRACES_TABLE', '')
-    if table and not IDENT.fullmatch(table):
+    if table and not OTLP_TABLE.fullmatch(table):
+        print('Invalid RAWTREE_TRACES_TABLE: use 1-64 ASCII letters, digits or underscores, '
+              'starting with a letter. Export skipped.', file=sys.stderr)
         return None
     return url, db, service, table, key
 

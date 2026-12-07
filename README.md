@@ -35,7 +35,7 @@ No local agent, Python packages, or Devin API key are required. The plugin uses 
 | --- | --- | --- |
 | `RAWTREE_API_KEY` | unset | Required for export. Without it, hooks do nothing, including no disk writes. |
 | `RAWTREE_DATABASE` | `devin` | Selects the database via `x-rawtree-database`. |
-| `RAWTREE_TRACES_TABLE` | unset → `traces` | Optional `x-rawtree-traces-table` override. |
+| `RAWTREE_TRACES_TABLE` | unset → `traces` | Optional `x-rawtree-traces-table` override. Use 1–64 ASCII letters, digits or underscores, starting with a letter (e.g. `cloud_traces`, **not** `cloud-traces`). |
 | `RAWTREE_SERVICE_NAME` | `devin-cloud` | Value of `resource.attributes.service.name`. |
 | `RAWTREE_CAPTURE_MODE` | `metadata` | Only the exact value `content` enables text capture. |
 | `RAWTREE_API_URL` | `https://api.rawtree.com` | Trusted HTTPS origin; the plugin appends `/otlp/v1/traces`. Redirects are not followed. Literal loopback HTTP is supported for local development. |
@@ -94,6 +94,8 @@ ORDER BY duration_ms DESC LIMIT 20
 To opt out, remove `RAWTREE_CAPTURE_MODE` or set it to `metadata` for new sessions. Metadata workers cannot send queued content batches. Re-enabling content for the same destination can retry them. Opting out does not delete already stored data.
 
 ## Delivery and troubleshooting
+
+**Custom table rejected, default works:** RawTree validates the OTLP header before inserting. A name such as `cloud-traces` gets HTTP 400 even if quoted as a SQL identifier later. Set `"RAWTREE_TRACES_TABLE": "cloud_traces"` in the plugin entry, save, and start a **new** Devin session. This config change works on v0.1.0 as well. From v0.1.1, invalid names are rejected locally with a value-free stderr diagnostic before queueing. The exporter never renames a table or falls back to `traces` on invalid input. Previously rejected batches are terminal; verify with a fresh completed turn.
 
 Hooks append to a private SQLite queue at `~/.devin-observability-v1/queue.sqlite` (directory `0700`, files `0600`). `Stop` seals the turn and starts a detached sender. Network I/O is outside the foreground hook. Repeated `Stop` does not normally resend an acknowledged batch, but if an acknowledgement is lost the same span IDs can arrive twice. Delivery is best effort, not exactly once.
 
