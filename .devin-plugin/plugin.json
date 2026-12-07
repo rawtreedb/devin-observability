@@ -1,0 +1,5 @@
+{
+  "name": "devin-observability",
+  "version": "0.1.0",
+  "description": "Trace Devin Cloud turns and tool calls in RawTree with OpenTelemetry. Metadata by default, with opt-in content capture."
+}
