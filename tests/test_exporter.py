@@ -275,9 +275,27 @@ class ExporterTest(unittest.TestCase):
         self.assertEqual([r[1].get('x-rawtree-traces-table') for r in self.requests],
                          ['devin_traces', 'devin_traces'])
 
+    def test_invalid_otlp_table_is_not_queued_or_silently_redirected(self):
+        cmd = self.hooks['Stop'][0]['hooks'][0]['command']
+        for table in ('cloud-traces', 'bad\nname', '_start', '9start', 'db.table', 'ns:table',
+                      'a'*65, 'tést'):
+            with self.subTest(table=table):
+                p = subprocess.run(cmd, shell=True, cwd=self.home, env={**self.env, 'RAWTREE_TRACES_TABLE':table},
+                                   input=json.dumps(dict(hook_event_name='Stop', session_id='s', prompt_id='p')),
+                                   text=True, capture_output=True, timeout=3)
+                self.assertEqual((p.returncode, p.stdout), (0, ''))
+                self.assertFalse(self.queue.exists(), 'invalid OTLP destination reached the spool')
+                self.assertIn('RAWTREE_TRACES_TABLE', p.stderr)
+                self.assertNotIn(table, p.stderr)
+                self.assertNotIn(self.env['RAWTREE_API_KEY'], p.stderr)
+        self.assertEqual(self.requests, [])
+
+    def test_otlp_table_boundaries(self):
+        for table in ('', 'A', 'cloud_traces', 'A'+'0'*63):
+            with self.subTest(table=table), patch.dict(os.environ, {**self.env, 'RAWTREE_TRACES_TABLE':table}, clear=True):
+                self.assertEqual(hook.config()[3], table)
+
     def test_invalid_config_and_no_key_noop(self):
-        with patch.dict(self.env, RAWTREE_TRACES_TABLE='bad\nname'):
-            self.invoke('Stop')
         with patch.dict(self.env, RAWTREE_API_URL='http://example.org'):
             self.invoke('Stop')
         del self.env['RAWTREE_API_KEY']
